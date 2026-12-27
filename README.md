@@ -15,11 +15,12 @@ zola serve --drafts                               # local preview
 # flip draft = false, commit, push -> GitHub Actions deploys
 ```
 
-## Publish setup (one time)
+## Deploy
 
-1. Create a public GitHub repo named `blog` and push this repo to it.
-2. Repo Settings -> Pages -> Source: **GitHub Actions**.
-3. Site appears at https://bashrc-real2.github.io/blog/
-4. Optional comments: enable Discussions, configure https://giscus.app,
-   fill the `giscus_*` fields in `config.toml`.
-5. Optional custom domain later: add it in Pages settings + update `base_url`.
+Live at https://bashrc-real2.github.io/blog/ — every push to `main` builds
+with Zola and deploys via GitHub Actions (`.github/workflows/pages.yml`),
+with Pages source set to **GitHub Actions**.
+
+Optional later: comments via Discussions + https://giscus.app (fill the
+`giscus_*` fields in `config.toml`), or a custom domain (Pages settings +
+update `base_url`).
