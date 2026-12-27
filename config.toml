@@ -1,0 +1,25 @@
+base_url = "https://bashrc-real2.github.io/blog"
+title = "Full Sentences"
+description = "Systems, incentives, books, and personal opinions — written in full sentences."
+default_language = "en"
+compile_sass = true
+build_search_index = true
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+taxonomies = [{ name = "tags", feed = true }]
+author = "Saurabh Singh"
+
+[markdown.highlighting]
+style = "class"
+light_theme = "github-light"
+dark_theme = "github-dark"
+
+[extra]
+tagline = "Systems, incentives, and full sentences."
+github = "https://github.com/bashrc-real2"
+# Enable after the repo exists: create a GitHub Discussion category, then
+# configure giscus (https://giscus.app) and fill these in.
+giscus_repo = ""
+giscus_repo_id = ""
+giscus_category = ""
+giscus_category_id = ""
