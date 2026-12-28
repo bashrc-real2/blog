@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Write · {{ config.title }}</title>
+  <link rel="icon" href="{{ get_url(path='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ get_url(path='write.css') }}">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="{{ config.base_url | safe }}/">Full Sentences</a>
+    <span id="save-status" class="quiet" role="status">Saves as you type</span>
+    <span class="spacer"></span>
+    <button id="new-post" type="button">New post</button>
+    <button id="finish" class="primary" type="button">Finish…</button>
+  </header>
+
+  <div class="room">
+    <main class="sheet">
+      <textarea id="title" rows="1" aria-label="Title" placeholder="Title (can wait)"></textarea>
+      <div class="tools" role="toolbar" aria-label="Formatting">
+        <button type="button" data-block="h2" title="Heading (type ## then space)">Heading</button>
+        <button type="button" data-inline="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button type="button" data-inline="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+        <button type="button" id="link" title="Link the selected text">Link</button>
+        <button type="button" data-inline="insertUnorderedList" title="List (type - then space)">List</button>
+        <button type="button" data-block="blockquote" title="Quote (type > then space)">Quote</button>
+        <button type="button" data-block="pre" title="Code block (type ``` then space)">Code</button>
+      </div>
+      <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Post"
+        data-placeholder="Just start typing. One honest sentence is enough for today."></div>
+    </main>
+
+    <aside class="rail">
+      <section class="nudge" aria-live="polite">
+        <h2>Nudge</h2>
+        <p id="nudge"></p>
+        <button id="next-nudge" class="text" type="button">Ask me something else</button>
+      </section>
+
+      <section>
+        <h2>Progress</h2>
+        <div class="track"><div id="fill"></div></div>
+        <p><b id="words">0</b> of 600 words <span id="deadline" class="quiet"></span></p>
+        <div id="days" class="days" role="img"></div>
+        <p id="days-label" class="quiet"></p>
+      </section>
+
+      <section>
+        <h2>Pick up a thread</h2>
+        <ul id="threads" class="threads"></ul>
+        <form id="idea-form">
+          <input id="idea" type="text" aria-label="New idea" placeholder="Park an idea, press Enter">
+        </form>
+      </section>
+    </aside>
+  </div>
+
+  <dialog id="finish-dialog" aria-labelledby="finish-title">
+    <h2 id="finish-title">Ship at 85%</h2>
+    <ul id="checks" class="checks"></ul>
+    <label>One sentence a reader could repeat to a friend
+      <input id="description" type="text">
+    </label>
+    <label>Tags, separated by commas
+      <input id="tags" type="text" placeholder="systems, economics, books, opinions">
+    </label>
+    <p>The file goes to your Downloads folder. Move it to <code id="target"></code>, then commit and push.</p>
+    <div class="actions">
+      <button id="close-finish" type="button">Keep writing</button>
+      <span class="spacer"></span>
+      <button id="copy" type="button">Copy Markdown</button>
+      <button id="save-draft" type="button">Download as draft</button>
+      <button id="save-ready" class="primary" type="button">Download to publish</button>
+    </div>
+  </dialog>
+
+  {% set posts = get_section(path="posts/_index.md") %}
+  {% for post in posts.pages %}{% if post.draft %}
+  <textarea hidden class="repo-draft" data-file="{{ post.relative_path }}">{{ load_data(path="content/" ~ post.relative_path, format="plain") }}</textarea>
+  {% endif %}{% endfor %}
+  <textarea hidden id="topic-bank">{{ load_data(path="IDEAS.md", format="plain") }}</textarea>
+
+  <script src="{{ get_url(path='write.js') }}"></script>
+</body>
+</html>
