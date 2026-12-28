@@ -15,6 +15,7 @@
   <header class="site-header">
     <a class="brand" href="{{ config.base_url | safe }}/">Full Sentences</a>
     <nav>
+      {% if config.mode == "serve" %}<a href="{{ config.base_url | safe }}/write/">Write</a>{% endif %}
       <a href="{{ get_url(path='@/posts/_index.md') }}">Posts</a>
       <a href="{{ get_url(path='@/books.md') }}">Books</a>
       <a href="{{ get_url(path='@/about.md') }}">About</a>
