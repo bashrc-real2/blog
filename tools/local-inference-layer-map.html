@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local inference — layer map & roofline check</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#9aa7b4;--acc:#7ee787;--acc2:#79c0ff;--warn:#f0b429}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 18px 56px}h1{font-size:28px;margin:0 0 6px}h2{font-size:19px;margin:0 0 12px}
+.sub{color:var(--dim);margin:0 0 24px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}label{display:block;color:var(--dim);font-size:13px}
+input{width:100%;margin-top:5px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1117;color:var(--txt);font-size:17px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:12px}.metric b{display:block;font-size:24px;color:var(--acc)}.metric span{color:var(--dim);font-size:13px}
+.note{color:var(--dim);font-size:14px}.note strong{color:var(--txt)}code{color:var(--acc2)}
+.bar{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:14px 0 8px;background:#0d1117}
+.bar div{min-width:0;transition:width .2s}.legend{font-size:13px;color:var(--dim)}
+ol{margin:0;padding-left:22px}li{margin:10px 0}li b{color:var(--acc2)}li span{color:var(--dim)}
+.hook{border-left:3px solid var(--warn);padding:4px 0 4px 14px;color:var(--txt)}
+</style></head><body><main>
+<h1>Local inference: layer map &amp; roofline check</h1>
+<p class="sub">For the ollama/qwen post. Plug in your numbers — the defaults are just an example, not your machine. Nothing here writes the post; it tells you which layer your anomaly lives in.</p>
+
+<section class="card"><h2>1 · Decode roofline — are you bandwidth-bound?</h2>
+<div class="grid">
+<label>Weights streamed per token (GB)<input id="gb" type="number" step="0.1" value="4.7"></label>
+<label>Memory bandwidth (GB/s)<input id="bw" type="number" step="1" value="100"></label>
+<label>Observed decode (tok/s)<input id="obs" type="number" step="0.1" value="15"></label>
+</div>
+<div class="out">
+<div class="metric"><b id="ceil">–</b><span>tok/s ceiling if every byte is streamed once</span></div>
+<div class="metric"><b id="eff">–</b><span>of that ceiling you're achieving</span></div>
+<div class="metric"><b id="ms">–</b><span>ms/token observed vs floor</span></div>
+<div class="metric"><b id="used">–</b><span>GB/s effectively used</span></div>
+</div>
+<p class="note" id="verdict"></p>
+<p class="note">Ceiling = <code>bandwidth ÷ weight bytes</code>. Caveats worth one sentence each in the post: KV-cache reads add bytes as context grows, some weights may stay cached, and speculative decoding breaks the one-token-per-pass assumption.</p>
+</section>
+
+<section class="card"><h2>2 · Prefill — the other machine</h2>
+<div class="grid">
+<label>Prompt tokens<input id="ptok" type="number" step="1" value="2000"></label>
+<label>Time to first token (s)<input id="ttft" type="number" step="0.01" value="1.2"></label>
+</div>
+<div class="out"><div class="metric"><b id="prefill">–</b><span>prefill tok/s (prompt ÷ TTFT)</span></div></div>
+<p class="note">If prefill tok/s is ~50–100× decode tok/s, that's your cleanest reader proof that these are two different workloads: parallel GEMM vs serial GEMV. Watch for prompt-cache hits making TTFT lie.</p>
+</section>
+
+<section class="card"><h2>3 · Where profiler time goes</h2>
+<div class="grid">
+<label>Matmul %<input id="pMat" type="number" value="70"></label>
+<label>Attention %<input id="pAtt" type="number" value="15"></label>
+<label>Dequant %<input id="pDeq" type="number" value="10"></label>
+<label>Other %<input id="pOth" type="number" value="5"></label>
+</div>
+<div class="bar"><div id="bMat" style="background:#7ee787"></div><div id="bAtt" style="background:#79c0ff"></div><div id="bDeq" style="background:#f0b429"></div><div id="bOth" style="background:#8b949e"></div></div>
+<p class="legend" id="legend"></p>
+<p class="note"><strong>The trap:</strong> in decode, a kernel labelled “matmul” is mostly weight-streaming (GEMV), not compute. So a big matmul slice doesn't contradict bandwidth-bound — it <em>is</em> the bandwidth, wearing a compute-sounding name. Split the profile by phase before drawing conclusions.</p>
+</section>
+
+<section class="card"><h2>4 · The descent — one question per layer</h2>
+<ol>
+<li><b>The anomaly.</b> <span>What number didn't match your expectation? Start there, not with architecture.</span></li>
+<li><b>Prefill vs decode.</b> <span>Which phase were you actually measuring?</span></li>
+<li><b>Bandwidth, not compute.</b> <span>How close are you to the roofline above?</span></li>
+<li><b>Quantization.</b> <span>Fewer bytes buys speed — where does dequant or quality bite back?</span></li>
+<li><b>KV cache.</b> <span>At what context length does the bottleneck move?</span></li>
+<li><b>The runtime.</b> <span>What did ollama/llama.cpp decide for you — offload split, context, batching?</span></li>
+<li><b>The hardware.</b> <span>Thermals, power, unified vs discrete memory: same model, different animal?</span></li>
+<li><b>Measurement traps.</b> <span>Warmup, prompt caching, tok/s hiding TTFT — what nearly fooled you?</span></li>
+</ol>
+<p class="hook">Thread to hold it together: “I thought X was the bottleneck; each layer down, it wasn't.”</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=(n,d=1)=>isFinite(n)?n.toFixed(d):'–';
+function calc(){
+ const gb=+$('gb').value,bw=+$('bw').value,obs=+$('obs').value;
+ const ceil=bw/gb, eff=obs/ceil*100;
+ $('ceil').textContent=fmt(ceil); $('eff').textContent=fmt(eff,0)+'%';
+ $('ms').textContent=fmt(1000/obs,0)+' / '+fmt(1000/ceil,0); $('used').textContent=fmt(obs*gb,0);
+ $('verdict').innerHTML = eff>85 ? '<strong>Verdict:</strong> you are essentially at the bandwidth wall — the interesting story is quantization or caching, not kernel tuning.'
+  : eff>55 ? '<strong>Verdict:</strong> bandwidth explains most of it, with real headroom left — that gap is your next layer down (dequant? offload split? KV reads?).'
+  : '<strong>Verdict:</strong> well under the roofline — something else is eating time. The profiler split below is where the story is.';
+ $('prefill').textContent=fmt(+$('ptok').value/+$('ttft').value,0);
+ const p=['Mat','Att','Deq','Oth'].map(k=>Math.max(0,+$('p'+k).value||0)), tot=p.reduce((a,b)=>a+b,0)||1;
+ ['Mat','Att','Deq','Oth'].forEach((k,i)=>$('b'+k).style.width=(p[i]/tot*100)+'%');
+ $('legend').textContent=['matmul','attention','dequant','other'].map((n,i)=>n+' '+fmt(p[i]/tot*100,0)+'%').join(' · ');
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',calc)); calc();
+</script></body></html>
